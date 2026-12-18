@@ -7,17 +7,29 @@ Self-contained builds bundle Python and dependencies so target machines do not n
 | Platform | Script / CI | Output |
 |---|---|---|
 | **macOS Apple Silicon** | `build_macos.sh --arch arm64` | `dist/migration-monitoring-insights-<version>-macos-arm64` |
+| **Ubuntu 22.04 / 24.04 / 26.04 amd64** | `build_ubuntu.sh` (CI: `ubuntu:22.04`) | `dist/migration-monitoring-insights_<version>-1.ubuntu_amd64.deb` |
+| **Ubuntu 22.04 / 24.04 / 26.04 arm64** | `build_ubuntu.sh` (CI: arm runner + `ubuntu:22.04`) | `dist/migration-monitoring-insights_<version>-1.ubuntu_arm64.deb` |
+| **Debian 12 / 13 amd64** | `build_debian.sh` (CI: `debian:12`) | `dist/migration-monitoring-insights_<version>-1.debian_amd64.deb` |
 | **Amazon Linux 2023 x86_64** | `build_amazonlinux.sh` | `dist/migration-monitoring-insights-<version>-1.amzn.x86_64.rpm` |
 | **Amazon Linux 2023 aarch64** | `build_amazonlinux.sh` (on arm64 host) | `dist/migration-monitoring-insights-<version>-1.amzn.aarch64.rpm` |
-| **Ubuntu 20.04 / 22.04 / 24.04 amd64** | `build_ubuntu.sh` (CI: `ubuntu:20.04` container) | `dist/migration-monitoring-insights_<version>-1.ubuntu_amd64.deb` |
-| **RHEL 8 family x86_64** | `build_rhel.sh --el-major 8` | `dist/migration-monitoring-insights-<version>-1.el8.x86_64.rpm` |
-| **RHEL 9 family x86_64** | `build_rhel.sh --el-major 9` | `dist/migration-monitoring-insights-<version>-1.el9.x86_64.rpm` |
+| **RHEL 8 family x86_64 / aarch64** | `build_rhel.sh --el-major 8` | `dist/migration-monitoring-insights-<version>-1.el8.<arch>.rpm` |
+| **RHEL 9 family x86_64 / aarch64** | `build_rhel.sh --el-major 9` | `dist/migration-monitoring-insights-<version>-1.el9.<arch>.rpm` |
+| **RHEL 10 family x86_64 / aarch64** | `build_rhel.sh --el-major 10` | `dist/migration-monitoring-insights-<version>-1.el10.<arch>.rpm` |
 
 Shared implementation: Linux scripts source `_build_linux_common.sh`. macOS uses `migration_insights_onefile.spec`; Linux packages use `migration_insights.spec` (directory bundle under `/opt/migration-monitoring-insights`).
 
 > **Cross-compile:** PyInstaller targets the OS and CPU it runs on. You cannot build macOS binaries from Linux, or Linux packages from macOS. Use a VM, native host, or CI for each platform/arch.
 
-For not official release targets, run from source on those platforms if needed.
+### Not published
+
+| Platform | Reason |
+|---|---|
+| Ubuntu 20.04 | Not a supported runtime (standard support ended) |
+| RHEL 7 | EOL |
+| SUSE 15 / 16 | Deferred; run from source if needed |
+| RHEL ppc64le | No GitHub Actions runner for this architecture |
+
+For platforms that are not published, run from source if needed.
 
 ---
 
@@ -36,21 +48,28 @@ The Linux package was renamed to **`migration-monitoring-insights`**. New packag
 
 Official release builds are published automatically when a **version tag** is pushed. Pull requests run tests only; they do **not** create releases or upload artifacts.
 
-### Published assets (6 files per release)
+### Published assets (up to 12 files per release)
 
 | Platform | File |
 |----------|------|
 | macOS Apple Silicon | `migration-monitoring-insights-<version>-macos-arm64` |
-| Ubuntu 20.04 / 22.04 / 24.04 amd64 | `migration-monitoring-insights_<version>-1.ubuntu_amd64.deb` |
+| Ubuntu 22.04 / 24.04 / 26.04 amd64 | `migration-monitoring-insights_<version>-1.ubuntu_amd64.deb` |
+| Ubuntu 22.04 / 24.04 / 26.04 arm64 | `migration-monitoring-insights_<version>-1.ubuntu_arm64.deb` |
+| Debian 12 / 13 amd64 | `migration-monitoring-insights_<version>-1.debian_amd64.deb` |
 | Amazon Linux 2023 x86_64 | `migration-monitoring-insights-<version>-1.amzn.x86_64.rpm` |
 | Amazon Linux 2023 aarch64 | `migration-monitoring-insights-<version>-1.amzn.aarch64.rpm` |
 | RHEL 8 family x86_64 | `migration-monitoring-insights-<version>-1.el8.x86_64.rpm` |
+| RHEL 8 family aarch64 | `migration-monitoring-insights-<version>-1.el8.aarch64.rpm` |
 | RHEL 9 family x86_64 | `migration-monitoring-insights-<version>-1.el9.x86_64.rpm` |
+| RHEL 9 family aarch64 | `migration-monitoring-insights-<version>-1.el9.aarch64.rpm` |
+| RHEL 10 family x86_64 | `migration-monitoring-insights-<version>-1.el10.x86_64.rpm` |
+| RHEL 10 family aarch64 | `migration-monitoring-insights-<version>-1.el10.aarch64.rpm` |
 
 **Linux packages** install under `/opt/migration-monitoring-insights` with systemd support (see below). Packages declare **no** OS `Depends`/`Requires`; the PyInstaller bundle includes Python and application dependencies.
 
-- Ubuntu: one `.deb` built on **20.04** covers 20.04, 22.04, and 24.04.
-- RHEL: use **el8** / **el9** matching your major. An el9 build is not expected to run on el8.
+- Ubuntu: one `.deb` per architecture built on **22.04** covers 22.04, 24.04, and 26.04.
+- Debian: one `.deb` built on **Debian 12** covers Debian 12 and 13.
+- RHEL: use **el8** / **el9** / **el10** matching your major and architecture. A newer `el*` build is not expected to run on an older major.
 - Amazon Linux: **2023 only**; pick `x86_64` or `aarch64`.
 
 Source code is available from GitHub’s automatic **Source code (zip)** and **Source code (tar.gz)** links on each release.
@@ -92,9 +111,9 @@ Packages install under `/opt/migration-monitoring-insights` with systemd and `/e
 
 ### Prerequisites (all Linux scripts)
 
-| Tool | RPM distros | Ubuntu |
+| Tool | RPM distros | Ubuntu / Debian |
 |---|---|---|
-| Python 3.11+ | `python3.11`, `python3.11-pip` (el8/el9/AL2023) | Build CPython 3.11 from source on 20.04 (deadsnakes no longer ships Focal packages); point `python3` at 3.11 via `update-alternatives` |
+| Python 3.11+ | `python3.11` + pip (el8/el9/AL2023); system `python3` 3.12+ on el10 when 3.11 is unavailable | Ubuntu: `python3.11` + `python3.11-venv` + `python3-pip`; Debian: distro `python3` 3.11+ + `python3-pip` |
 | fpm | `sudo gem install fpm` | `sudo gem install fpm` |
 | Ruby | `ruby`, `rubygems` | `ruby-rubygems` |
 | rpmbuild | `rpm-build` (RPM only) | not required for `.deb` |
@@ -113,38 +132,40 @@ Build on an aarch64 AL2023 host (or the CI arm64 job) for `…amzn.aarch64.rpm`.
 ### Red Hat / CentOS (RHEL family)
 
 ```bash
-# el8 / el9
+# el8 / el9 / el10 — build on the matching major (or older) and architecture
 sudo dnf install -y python3.11 python3.11-pip ruby rubygems rpm-build gcc
+# On el10, if python3.11 is unavailable, use system python3 (3.12+) instead.
 sudo gem install fpm
-./build_rhel.sh --el-major 8   # or 9
+./build_rhel.sh --el-major 8   # or 9 or 10
 ```
 
 ### Ubuntu
 
-Build on **20.04** if you want one `.deb` that also runs on 22.04 and 24.04.
-
-Ubuntu 20.04 is EOL and deadsnakes no longer publishes Python packages for Focal, so install Python 3.11 from source:
+Build on **22.04** (amd64 or arm64) for a `.deb` intended for 22.04, 24.04, and 26.04. Ubuntu 20.04 is not a supported runtime.
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
   ca-certificates curl build-essential \
-  libssl-dev zlib1g-dev libffi-dev libsqlite3-dev \
-  libreadline-dev libbz2-dev liblzma-dev libncurses-dev xz-utils \
+  python3.11 python3.11-venv python3.11-dev python3-pip \
   ruby-rubygems
-PYTHON_VERSION=3.11.17
-curl -fsSL "https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz" \
-  | tar -xz -C /tmp
-(
-  cd "/tmp/Python-${PYTHON_VERSION}"
-  ./configure --prefix=/usr/local --enable-shared --with-ensurepip=install
-  make -j"$(nproc)" && sudo make altinstall
-)
-echo /usr/local/lib | sudo tee /etc/ld.so.conf.d/python3.11-local.conf
-sudo ldconfig
-sudo update-alternatives --install /usr/bin/python3 python3 /usr/local/bin/python3.11 1
+sudo update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
 sudo gem install fpm
 ./build_ubuntu.sh
+```
+
+### Debian
+
+Build on **Debian 12** for a `.deb` intended for Debian 12 and 13.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+  ca-certificates curl build-essential \
+  python3 python3-pip python3-venv \
+  ruby-rubygems
+sudo gem install fpm
+./build_debian.sh
 ```
 
 ### What the Linux scripts do
@@ -161,14 +182,15 @@ sudo gem install fpm
 **RPM (Amazon Linux 2023, RHEL, CentOS):**
 
 ```bash
-# Pick the matching file (el8 / el9 / amzn + arch)
+# Pick the matching file (el8 / el9 / el10 / amzn + arch)
 sudo dnf install ./migration-monitoring-insights-<version>-1.el8.x86_64.rpm
 ```
 
-**DEB (Ubuntu):**
+**DEB (Ubuntu / Debian):**
 
 ```bash
 sudo apt install ./migration-monitoring-insights_*-1.ubuntu_amd64.deb
+# or: ..._1.ubuntu_arm64.deb / ..._1.debian_amd64.deb
 ```
 
 No internet is required on the target beyond installing the package.
@@ -268,7 +290,7 @@ sudo apt install ./migration-monitoring-insights_<new-version>-1.ubuntu_amd64.de
 
 - Packages are **CPU-specific** (`x86_64`, `aarch64`/`arm64`). Build on the same architecture as the target.
 - Linux binaries are **glibc-specific**. Build on the same or older distro major version as production.
-- One Ubuntu **20.04** build covers newer Ubuntu LTS hosts; RHEL majors are published separately.
+- One Ubuntu **22.04** build per architecture covers newer Ubuntu LTS hosts (24.04 / 26.04); one Debian **12** build covers Debian 13; RHEL majors and Amazon Linux are published separately.
 - macOS one-file builds extract to a temp directory at runtime; Linux packages use `/opt/migration-monitoring-insights`.
 - Bundled `certifi` CA certificates are frozen at build time; rebuild to update them.
 
@@ -276,7 +298,7 @@ sudo apt install ./migration-monitoring-insights_<new-version>-1.ubuntu_amd64.de
 
 ### Fast "GLIBC_x.xx not found" (Linux)
 
-The package was built on a newer OS than the target. Rebuild on the same or older release (or install the matching `el8`/`el9` / Ubuntu artifact).
+The package was built on a newer OS than the target. Rebuild on the same or older release (or install the matching `el8`/`el9`/`el10` / Ubuntu / Debian artifact).
 
 ### Service fails to start (Linux)
 

@@ -73,7 +73,7 @@ PORT = parse_env_int('MI_PORT', 3030, min_value=1, max_value=65535)
 
 # Application constants
 APP_NAME = "Migration Insights"
-APP_VERSION = "0.9.5.15"
+APP_VERSION = "0.9.6.36"
 
 DEVELOPER_CREDITS = {
     "copyright": "\u00a9 MongoDB Inc.",
@@ -440,7 +440,22 @@ def _create_mongo_client(connection_string, *, timeout_ms):
 
     try:
         from pymongo.uri_parser import parse_uri
-        parsed = parse_uri(connection_string)
+        try:
+            parsed = parse_uri(connection_string)
+        except InvalidURI:
+            # Parser messages can echo parts of the URI, including the password,
+            # so only a type-tagged hint may reach logs or callers.
+            raise InvalidURI(
+                "InvalidURI: check the scheme, the host list and that "
+                "the username and password are percent-encoded"
+            ) from None
+        except ValueError:
+            raise InvalidURI(
+                "ValueError: check the scheme, the host list and that "
+                "the username and password are percent-encoded"
+            ) from None
+        # ConfigurationError (e.g. mongodb+srv DNS failure) and other PyMongoError
+        # types are not converted here; the outer handlers sanitize them.
 
         uri_tls_options = parsed.get('options', {})
         is_srv = connection_string.strip().lower().startswith('mongodb+srv://')
@@ -476,11 +491,13 @@ def _create_mongo_client(connection_string, *, timeout_ms):
         logger.error(f"Invalid MongoDB connection string: {e}")
         raise
     except PyMongoError as e:
-        logger.error(f"Failed to connect to MongoDB: {e}")
-        raise
+        # Driver messages can echo parts of the URI, so only the type is logged
+        # and the re-raised error carries no original text.
+        logger.error("Failed to connect to MongoDB: %s", type(e).__name__)
+        raise PyMongoError(f"Connection failed ({type(e).__name__})") from None
     except Exception as e:
-        logger.error(f"Unexpected error connecting to MongoDB: {e}")
-        raise PyMongoError(f"Connection failed: {e}") from e
+        logger.error("Unexpected error connecting to MongoDB: %s", type(e).__name__)
+        raise PyMongoError(f"Connection failed ({type(e).__name__})") from None
 
 @lru_cache(maxsize=4)
 def get_mongo_client(connection_string):
@@ -583,7 +600,9 @@ def resolve_mongosync_db_name(connection_string):
         logger.info(f"Resolved internal DB name: {resolved}")
         return resolved
     except Exception as e:
-        logger.warning(f"Could not auto-detect internal DB name, using default: {e}")
+        logger.warning(
+            "Could not auto-detect internal DB name, using default: %s", type(e).__name__
+        )
         return MI_MONGOSYNC_DB_NAME
 
 def validate_connection(connection_string):
