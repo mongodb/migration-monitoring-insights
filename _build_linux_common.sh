@@ -1,9 +1,10 @@
-# Shared Linux packaging logic (sourced by build_amazonlinux.sh, build_rhel.sh, build_ubuntu.sh).
+# Shared Linux packaging logic (sourced by build_amazonlinux.sh, build_rhel.sh,
+# build_ubuntu.sh, build_debian.sh).
 # Not intended to be executed directly.
 #
 # Caller must set:
-#   LINUX_DISTRO   — amazonlinux | rhel | ubuntu
-#   PACKAGE_FORMAT — rpm | deb  (default: rpm for amazonlinux/rhel, deb for ubuntu)
+#   LINUX_DISTRO   — amazonlinux | rhel | ubuntu | debian
+#   PACKAGE_FORMAT — rpm | deb  (default: rpm for amazonlinux/rhel, deb for ubuntu/debian)
 
 : "${LINUX_DISTRO:?LINUX_DISTRO must be set}"
 : "${PACKAGE_FORMAT:=rpm}"
@@ -56,9 +57,15 @@ linux_verify_os() {
             esac
             ;;
         ubuntu)
-            if [[ "$id" != "ubuntu" && "$id" != "debian" ]]; then
-                echo "WARNING: expected Ubuntu/Debian, found ID=${id}." >&2
+            if [[ "$id" != "ubuntu" ]]; then
+                echo "WARNING: expected Ubuntu (ID=ubuntu), found ID=${id}." >&2
                 echo "         Build on Ubuntu for best compatibility." >&2
+            fi
+            ;;
+        debian)
+            if [[ "$id" != "debian" ]]; then
+                echo "WARNING: expected Debian (ID=debian), found ID=${id}." >&2
+                echo "         Build on Debian for best compatibility." >&2
             fi
             ;;
     esac
@@ -86,21 +93,23 @@ Install build prerequisites (example):
   sudo apt-get update
   sudo apt-get install -y \
     ca-certificates curl build-essential \
-    libssl-dev zlib1g-dev libffi-dev libsqlite3-dev \
-    libreadline-dev libbz2-dev liblzma-dev libncurses-dev xz-utils \
+    python3.11 python3.11-venv python3.11-dev python3-pip \
     ruby-rubygems
-  # On 20.04 (Focal EOL): build Python 3.11 from source (deadsnakes no longer ships packages)
-  PYTHON_VERSION=3.11.17
-  curl -fsSL "https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz" \
-    | tar -xz -C /tmp
-  (
-    cd "/tmp/Python-${PYTHON_VERSION}"
-    ./configure --prefix=/usr/local --enable-shared --with-ensurepip=install
-    make -j"$(nproc)" && sudo make altinstall
-  )
-  echo /usr/local/lib | sudo tee /etc/ld.so.conf.d/python3.11-local.conf
-  sudo ldconfig
-  sudo update-alternatives --install /usr/bin/python3 python3 /usr/local/bin/python3.11 1
+  sudo update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
+  sudo gem install fpm
+EOF
+            ;;
+        debian:deb)
+            cat >&2 <<'EOF'
+Install build prerequisites (example):
+
+  sudo apt-get update
+  sudo apt-get install -y \
+    ca-certificates curl build-essential \
+    python3 python3-pip python3-venv \
+    ruby-rubygems
+  # Prefer python3.11+ when the distro packages it; otherwise use distro python3
+  # if it is already 3.11+.
   sudo gem install fpm
 EOF
             ;;
@@ -292,6 +301,7 @@ linux_fpm_iteration() {
             fi
             ;;
         ubuntu) echo "1.ubuntu" ;;
+        debian) echo "1.debian" ;;
         *) echo "1" ;;
     esac
 }

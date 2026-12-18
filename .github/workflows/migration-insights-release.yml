@@ -92,29 +92,19 @@ jobs:
           path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-macos-arm64
           if-no-files-found: error
 
-  # Built on Ubuntu 20.04 (container) so one .deb covers 20.04 / 22.04 / 24.04.
-  # Host runner is ubuntu-latest because the ubuntu-20.04 GitHub runner image is retired.
-  # Python 3.11 is built from source: Focal is EOL and deadsnakes no longer ships packages.
+  # Built on Ubuntu 22.04 so one .deb covers 22.04 / 24.04 / 26.04.
+  # Ubuntu 20.04 is not a supported runtime.
   build-ubuntu-amd64:
     needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: write
-    env:
-      PYTHON_VERSION: "3.11.17"
     container:
-      image: ubuntu:20.04
+      image: ubuntu:22.04
       env:
         DEBIAN_FRONTEND: noninteractive
     steps:
-      - name: Cache Python 3.11 install
-        id: cache-python
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /usr/local
-          key: ubuntu20-python-${{ env.PYTHON_VERSION }}-v2
-
       - name: Install Python 3.11 and build prerequisites
         working-directory: /
         shell: bash
@@ -123,28 +113,15 @@ jobs:
           apt-get install -y \
             ca-certificates curl git \
             build-essential \
-            libssl-dev zlib1g-dev libffi-dev libsqlite3-dev \
-            libreadline-dev libbz2-dev liblzma-dev libncurses-dev xz-utils \
+            python3.11 python3.11-venv python3.11-dev python3-pip \
             ruby ruby-dev rubygems
-          if [[ ! -x /usr/local/bin/python3.11 ]]; then
-            curl -fsSL "https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz" \
-              | tar -xz -C /tmp
-            cd "/tmp/Python-${PYTHON_VERSION}"
-            ./configure --prefix=/usr/local --enable-shared --with-ensurepip=install
-            make -j"$(nproc)"
-            make altinstall
-          fi
-          echo /usr/local/lib > /etc/ld.so.conf.d/python3.11-local.conf
-          ldconfig
-          update-alternatives --install /usr/bin/python3 python3 /usr/local/bin/python3.11 1
+          update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
           gem install fpm --no-document
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build Ubuntu amd64 package
-        env:
-          LD_LIBRARY_PATH: /usr/local/lib
         run: |
           chmod +x build_ubuntu.sh
           ./build_ubuntu.sh
@@ -154,6 +131,84 @@ jobs:
         with:
           name: ubuntu-amd64
           path: dist/migration-monitoring-insights_${{ needs.test.outputs.version }}-1.ubuntu_amd64.deb
+          if-no-files-found: error
+
+  build-ubuntu-arm64:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: ubuntu:22.04
+      env:
+        DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install Python 3.11 and build prerequisites
+        working-directory: /
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y \
+            ca-certificates curl git \
+            build-essential \
+            python3.11 python3.11-venv python3.11-dev python3-pip \
+            ruby ruby-dev rubygems
+          update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
+          gem install fpm --no-document
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build Ubuntu arm64 package
+        run: |
+          chmod +x build_ubuntu.sh
+          ./build_ubuntu.sh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ubuntu-arm64
+          path: dist/migration-monitoring-insights_${{ needs.test.outputs.version }}-1.ubuntu_arm64.deb
+          if-no-files-found: error
+
+  # Built on Debian 12 so one .deb is intended to cover Debian 12 and 13.
+  build-debian-amd64:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: debian:12
+      env:
+        DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install Python and build prerequisites
+        working-directory: /
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y \
+            ca-certificates curl git \
+            build-essential \
+            python3 python3-pip python3-venv \
+            ruby ruby-dev rubygems
+          gem install fpm --no-document
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build Debian amd64 package
+        run: |
+          chmod +x build_debian.sh
+          ./build_debian.sh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debian-amd64
+          path: dist/migration-monitoring-insights_${{ needs.test.outputs.version }}-1.debian_amd64.deb
           if-no-files-found: error
 
   build-amazonlinux-x86_64:
@@ -255,6 +310,39 @@ jobs:
           path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.el8.x86_64.rpm
           if-no-files-found: error
 
+  build-rhel8-aarch64:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: rockylinux:8
+    steps:
+      - name: Install build prerequisites
+        working-directory: /
+        run: |
+          dnf install -y \
+            git tar gzip gcc rpm-build ruby rubygems \
+            python3.11 python3.11-pip
+          alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
+          gem install fpm -v 1.16.0 --no-document
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build RHEL 8 aarch64 package
+        run: |
+          chmod +x build_rhel.sh
+          ./build_rhel.sh --el-major 8
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhel8-aarch64
+          path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.el8.aarch64.rpm
+          if-no-files-found: error
+
   build-rhel9-x86_64:
     needs: test
     runs-on: ubuntu-latest
@@ -288,26 +376,151 @@ jobs:
           path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.el9.x86_64.rpm
           if-no-files-found: error
 
+  build-rhel9-aarch64:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: rockylinux:9
+    steps:
+      - name: Install build prerequisites
+        working-directory: /
+        run: |
+          dnf install -y \
+            git tar gzip gcc rpm-build ruby rubygems \
+            python3.11 python3.11-pip
+          alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
+          gem install fpm
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build RHEL 9 aarch64 package
+        run: |
+          chmod +x build_rhel.sh
+          ./build_rhel.sh --el-major 9
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhel9-aarch64
+          path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.el9.aarch64.rpm
+          if-no-files-found: error
+
+  # Rocky 10 ships Python 3.12 as the system interpreter; use it when 3.11 is absent.
+  build-rhel10-x86_64:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: rockylinux:10
+    steps:
+      - name: Install build prerequisites
+        working-directory: /
+        shell: bash
+        run: |
+          dnf install -y \
+            git tar gzip gcc rpm-build ruby rubygems \
+            python3 python3-pip
+          if dnf list available python3.11 >/dev/null 2>&1; then
+            dnf install -y python3.11 python3.11-pip
+            alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
+          else
+            # Rocky/RHEL 10: system python3 is 3.12+.
+            alternatives --install /usr/bin/python3 python3 "$(command -v python3)" 1 || true
+          fi
+          gem install fpm
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build RHEL 10 x86_64 package
+        run: |
+          chmod +x build_rhel.sh
+          ./build_rhel.sh --el-major 10
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhel10-x86_64
+          path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.el10.x86_64.rpm
+          if-no-files-found: error
+
+  build-rhel10-aarch64:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      actions: write
+    container:
+      image: rockylinux:10
+    steps:
+      - name: Install build prerequisites
+        working-directory: /
+        shell: bash
+        run: |
+          dnf install -y \
+            git tar gzip gcc rpm-build ruby rubygems \
+            python3 python3-pip
+          if dnf list available python3.11 >/dev/null 2>&1; then
+            dnf install -y python3.11 python3.11-pip
+            alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
+          else
+            alternatives --install /usr/bin/python3 python3 "$(command -v python3)" 1 || true
+          fi
+          gem install fpm
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build RHEL 10 aarch64 package
+        run: |
+          chmod +x build_rhel.sh
+          ./build_rhel.sh --el-major 10
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhel10-aarch64
+          path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.el10.aarch64.rpm
+          if-no-files-found: error
+
   # Publish whatever platform builds succeeded. Failed builds do not block the release.
   release:
     needs:
       - test
       - build-macos-arm64
       - build-ubuntu-amd64
+      - build-ubuntu-arm64
+      - build-debian-amd64
       - build-amazonlinux-x86_64
       - build-amazonlinux-aarch64
       - build-rhel8-x86_64
+      - build-rhel8-aarch64
       - build-rhel9-x86_64
+      - build-rhel9-aarch64
+      - build-rhel10-x86_64
+      - build-rhel10-aarch64
     if: >-
       always()
       && needs.test.result == 'success'
       && (
         needs.build-macos-arm64.result == 'success'
         || needs.build-ubuntu-amd64.result == 'success'
+        || needs.build-ubuntu-arm64.result == 'success'
+        || needs.build-debian-amd64.result == 'success'
         || needs.build-amazonlinux-x86_64.result == 'success'
         || needs.build-amazonlinux-aarch64.result == 'success'
         || needs.build-rhel8-x86_64.result == 'success'
+        || needs.build-rhel8-aarch64.result == 'success'
         || needs.build-rhel9-x86_64.result == 'success'
+        || needs.build-rhel9-aarch64.result == 'success'
+        || needs.build-rhel10-x86_64.result == 'success'
+        || needs.build-rhel10-aarch64.result == 'success'
       )
     runs-on: ubuntu-latest
     permissions:
@@ -331,10 +544,16 @@ jobs:
           VERSION: ${{ needs.test.outputs.version }}
           RESULT_MACOS_ARM64: ${{ needs.build-macos-arm64.result }}
           RESULT_UBUNTU_AMD64: ${{ needs.build-ubuntu-amd64.result }}
+          RESULT_UBUNTU_ARM64: ${{ needs.build-ubuntu-arm64.result }}
+          RESULT_DEBIAN_AMD64: ${{ needs.build-debian-amd64.result }}
           RESULT_AMZN_X86_64: ${{ needs.build-amazonlinux-x86_64.result }}
           RESULT_AMZN_AARCH64: ${{ needs.build-amazonlinux-aarch64.result }}
           RESULT_RHEL8_X86_64: ${{ needs.build-rhel8-x86_64.result }}
+          RESULT_RHEL8_AARCH64: ${{ needs.build-rhel8-aarch64.result }}
           RESULT_RHEL9_X86_64: ${{ needs.build-rhel9-x86_64.result }}
+          RESULT_RHEL9_AARCH64: ${{ needs.build-rhel9-aarch64.result }}
+          RESULT_RHEL10_X86_64: ${{ needs.build-rhel10-x86_64.result }}
+          RESULT_RHEL10_AARCH64: ${{ needs.build-rhel10-aarch64.result }}
         run: |
           set -euo pipefail
           body=/tmp/release-body.md
@@ -351,18 +570,30 @@ jobs:
 
           drop_row_if_missing "migration-monitoring-insights-${VERSION}-macos-arm64"
           drop_row_if_missing "migration-monitoring-insights_${VERSION}-1.ubuntu_amd64.deb"
+          drop_row_if_missing "migration-monitoring-insights_${VERSION}-1.ubuntu_arm64.deb"
+          drop_row_if_missing "migration-monitoring-insights_${VERSION}-1.debian_amd64.deb"
           drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.amzn.x86_64.rpm"
           drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.amzn.aarch64.rpm"
           drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.el8.x86_64.rpm"
+          drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.el8.aarch64.rpm"
           drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.el9.x86_64.rpm"
+          drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.el9.aarch64.rpm"
+          drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.el10.x86_64.rpm"
+          drop_row_if_missing "migration-monitoring-insights-${VERSION}-1.el10.aarch64.rpm"
 
           failed=()
           [[ "${RESULT_MACOS_ARM64}" == "success" ]] || failed+=("macOS Apple Silicon (${RESULT_MACOS_ARM64})")
           [[ "${RESULT_UBUNTU_AMD64}" == "success" ]] || failed+=("Ubuntu amd64 (${RESULT_UBUNTU_AMD64})")
+          [[ "${RESULT_UBUNTU_ARM64}" == "success" ]] || failed+=("Ubuntu arm64 (${RESULT_UBUNTU_ARM64})")
+          [[ "${RESULT_DEBIAN_AMD64}" == "success" ]] || failed+=("Debian amd64 (${RESULT_DEBIAN_AMD64})")
           [[ "${RESULT_AMZN_X86_64}" == "success" ]] || failed+=("Amazon Linux x86_64 (${RESULT_AMZN_X86_64})")
           [[ "${RESULT_AMZN_AARCH64}" == "success" ]] || failed+=("Amazon Linux aarch64 (${RESULT_AMZN_AARCH64})")
           [[ "${RESULT_RHEL8_X86_64}" == "success" ]] || failed+=("RHEL 8 x86_64 (${RESULT_RHEL8_X86_64})")
+          [[ "${RESULT_RHEL8_AARCH64}" == "success" ]] || failed+=("RHEL 8 aarch64 (${RESULT_RHEL8_AARCH64})")
           [[ "${RESULT_RHEL9_X86_64}" == "success" ]] || failed+=("RHEL 9 x86_64 (${RESULT_RHEL9_X86_64})")
+          [[ "${RESULT_RHEL9_AARCH64}" == "success" ]] || failed+=("RHEL 9 aarch64 (${RESULT_RHEL9_AARCH64})")
+          [[ "${RESULT_RHEL10_X86_64}" == "success" ]] || failed+=("RHEL 10 x86_64 (${RESULT_RHEL10_X86_64})")
+          [[ "${RESULT_RHEL10_AARCH64}" == "success" ]] || failed+=("RHEL 10 aarch64 (${RESULT_RHEL10_AARCH64})")
 
           if ((${#failed[@]} > 0)); then
             {
@@ -381,7 +612,7 @@ jobs:
           cat "${body}"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.ref_name }}
           body_path: /tmp/release-body.md

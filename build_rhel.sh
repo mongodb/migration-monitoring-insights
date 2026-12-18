@@ -3,21 +3,26 @@
 # build_rhel.sh — RPM for Red Hat Enterprise Linux, CentOS, Rocky, AlmaLinux
 #
 # Build on the same major version as your target (or older). Official CI publishes
-# separate el8 / el9 RPMs. An el9 build is not expected to run on el8.
+# separate el8 / el9 / el10 RPMs for x86_64 and aarch64. An el9 build is not
+# expected to run on el8; use the matching major.
 #
-# Prerequisites (el8/el9):
+# Prerequisites (el8/el9/el10):
 #   sudo dnf install -y python3.11 python3.11-pip ruby rubygems rpm-build gcc
+#   # On el10, if python3.11 is unavailable, install python3.12+ and point
+#   # /usr/bin/python3 at it (python3 -m pip / venv must work).
 #   sudo gem install fpm
 #
 # Usage:
 #   ./build_rhel.sh
 #   ./build_rhel.sh --el-major 8
 #   ./build_rhel.sh --el-major 9
+#   ./build_rhel.sh --el-major 10
 #
 # Output:
 #   dist/migration-monitoring-insights-<version>-1.el.<arch>.rpm
 #   dist/migration-monitoring-insights-<version>-1.el8.<arch>.rpm   (--el-major 8)
 #   dist/migration-monitoring-insights-<version>-1.el9.<arch>.rpm   (--el-major 9)
+#   dist/migration-monitoring-insights-<version>-1.el10.<arch>.rpm  (--el-major 10)
 # =============================================================================
 set -euo pipefail
 
@@ -25,11 +30,11 @@ RHEL_EL_MAJOR="${RHEL_EL_MAJOR:-}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --el-major)
-            RHEL_EL_MAJOR="${2:?--el-major requires 8 or 9}"
+            RHEL_EL_MAJOR="${2:?--el-major requires 8, 9, or 10}"
             shift 2
             ;;
         -h | --help)
-            sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -38,8 +43,8 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-if [[ -n "${RHEL_EL_MAJOR}" && "${RHEL_EL_MAJOR}" != "8" && "${RHEL_EL_MAJOR}" != "9" ]]; then
-    echo "ERROR: --el-major must be 8 or 9 (got ${RHEL_EL_MAJOR})" >&2
+if [[ -n "${RHEL_EL_MAJOR}" && "${RHEL_EL_MAJOR}" != "8" && "${RHEL_EL_MAJOR}" != "9" && "${RHEL_EL_MAJOR}" != "10" ]]; then
+    echo "ERROR: --el-major must be 8, 9, or 10 (got ${RHEL_EL_MAJOR})" >&2
     exit 1
 fi
 export RHEL_EL_MAJOR
