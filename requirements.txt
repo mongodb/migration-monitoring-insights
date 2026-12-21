@@ -11,7 +11,7 @@ blinker==1.9.0
 click==8.5.1
 
 # MongoDB Driver
-pymongo==4.20.2
+pymongo==4.20.3
 dnspython==2.9.2
 
 # Date/Time Utilities
@@ -20,9 +20,9 @@ six==1.17.0
 
 # HTTP Requests
 requests==2.34.2
-urllib3==2.8.0
+urllib3==2.8.1
 charset-normalizer==3.5.3
-idna==3.21
+idna==3.22
 
 # TLS Certificate Bundle
 certifi==2026.11.20
