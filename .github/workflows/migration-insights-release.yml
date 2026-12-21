@@ -277,6 +277,7 @@ jobs:
           path: dist/migration-monitoring-insights-${{ needs.test.outputs.version }}-1.amzn.aarch64.rpm
           if-no-files-found: error
 
+  # Rocky 8 system Ruby is 2.5; modern fpm/rexml need Ruby >= 2.6 (MIGRATION-1266).
   build-rhel8-x86_64:
     needs: test
     runs-on: ubuntu-latest
@@ -288,12 +289,21 @@ jobs:
     steps:
       - name: Install build prerequisites
         working-directory: /
+        shell: bash
         run: |
+          set -euo pipefail
+          # AppStream Ruby 3.0 replaces the default 2.5 stream before gem install.
+          dnf module enable -y ruby:3.0
           dnf install -y \
             git tar gzip gcc rpm-build ruby rubygems \
             python3.11 python3.11-pip
           alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
-          gem install fpm -v 1.16.0 --no-document
+          ruby -e 'abort "Ruby 2.6+ required (#{RUBY_VERSION})" unless Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("2.6")'
+          gem install fpm --no-document
+          command -v python3
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 -m pip --version
+          python3 -c 'import venv'
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -321,12 +331,20 @@ jobs:
     steps:
       - name: Install build prerequisites
         working-directory: /
+        shell: bash
         run: |
+          set -euo pipefail
+          dnf module enable -y ruby:3.0
           dnf install -y \
             git tar gzip gcc rpm-build ruby rubygems \
             python3.11 python3.11-pip
           alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
-          gem install fpm -v 1.16.0 --no-document
+          ruby -e 'abort "Ruby 2.6+ required (#{RUBY_VERSION})" unless Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("2.6")'
+          gem install fpm --no-document
+          command -v python3
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 -m pip --version
+          python3 -c 'import venv'
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -410,6 +428,7 @@ jobs:
           if-no-files-found: error
 
   # Rocky 10 ships Python 3.12 as the system interpreter; use it when 3.11 is absent.
+  # Do not alternatives-install python3 onto itself — that can replace the real binary (MIGRATION-1266).
   build-rhel10-x86_64:
     needs: test
     runs-on: ubuntu-latest
@@ -423,17 +442,20 @@ jobs:
         working-directory: /
         shell: bash
         run: |
+          set -euo pipefail
           dnf install -y \
             git tar gzip gcc rpm-build ruby rubygems \
             python3 python3-pip
           if dnf list available python3.11 >/dev/null 2>&1; then
             dnf install -y python3.11 python3.11-pip
             alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
-          else
-            # Rocky/RHEL 10: system python3 is 3.12+.
-            alternatives --install /usr/bin/python3 python3 "$(command -v python3)" 1 || true
           fi
-          gem install fpm
+          # System python3 (3.12+) is already on PATH when 3.11 is unavailable.
+          command -v python3
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 -m pip --version
+          python3 -c 'import venv'
+          gem install fpm --no-document
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -463,16 +485,19 @@ jobs:
         working-directory: /
         shell: bash
         run: |
+          set -euo pipefail
           dnf install -y \
             git tar gzip gcc rpm-build ruby rubygems \
             python3 python3-pip
           if dnf list available python3.11 >/dev/null 2>&1; then
             dnf install -y python3.11 python3.11-pip
             alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
-          else
-            alternatives --install /usr/bin/python3 python3 "$(command -v python3)" 1 || true
           fi
-          gem install fpm
+          command -v python3
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 -m pip --version
+          python3 -c 'import venv'
+          gem install fpm --no-document
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

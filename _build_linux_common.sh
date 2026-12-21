@@ -78,6 +78,8 @@ linux_print_prereq_help() {
 Install build prerequisites (example):
 
   # Amazon Linux 2023 / RHEL 8+
+  # On el8, enable AppStream Ruby 3.0 (or 2.7+) first — default Ruby 2.5 is too old for fpm.
+  # sudo dnf module enable -y ruby:3.0
   sudo dnf install -y python3.11 python3.11-pip ruby rubygems rpm-build gcc
   sudo gem install fpm
 

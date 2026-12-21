@@ -114,8 +114,8 @@ Packages install under `/opt/migration-monitoring-insights` with systemd and `/e
 | Tool | RPM distros | Ubuntu / Debian |
 |---|---|---|
 | Python 3.11+ | `python3.11` + pip (el8/el9/AL2023); system `python3` 3.12+ on el10 when 3.11 is unavailable | Ubuntu: `python3.11` + `python3.11-venv` + `python3-pip`; Debian: distro `python3` 3.11+ + `python3-pip` |
-| fpm | `sudo gem install fpm` | `sudo gem install fpm` |
-| Ruby | `ruby`, `rubygems` | `ruby-rubygems` |
+| fpm | `sudo gem install fpm` (needs Ruby ≥ 2.6) | `sudo gem install fpm` |
+| Ruby | `ruby`, `rubygems` — on el8 enable AppStream `ruby:3.0` (or 2.7+) first; default Ruby 2.5 is too old for modern fpm/rexml | `ruby-rubygems` |
 | rpmbuild | `rpm-build` (RPM only) | not required for `.deb` |
 | Compiler | `gcc` / `build-essential` | `build-essential` |
 
@@ -133,8 +133,11 @@ Build on an aarch64 AL2023 host (or the CI arm64 job) for `…amzn.aarch64.rpm`.
 
 ```bash
 # el8 / el9 / el10 — build on the matching major (or older) and architecture
+# el8: system Ruby is 2.5; enable AppStream Ruby 3.0 (or 2.7+) before gem install fpm.
+sudo dnf module enable -y ruby:3.0   # el8 only; skip on el9/el10
 sudo dnf install -y python3.11 python3.11-pip ruby rubygems rpm-build gcc
-# On el10, if python3.11 is unavailable, use system python3 (3.12+) instead.
+# On el10, if python3.11 is unavailable, use system python3 (3.12+) as-is.
+# Do not run alternatives --install with /usr/bin/python3 pointing at itself.
 sudo gem install fpm
 ./build_rhel.sh --el-major 8   # or 9 or 10
 ```

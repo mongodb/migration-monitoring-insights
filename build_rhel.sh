@@ -7,9 +7,11 @@
 # expected to run on el8; use the matching major.
 #
 # Prerequisites (el8/el9/el10):
+#   # el8 only: default Ruby 2.5 is too old for modern fpm/rexml — enable 3.0 first.
+#   sudo dnf module enable -y ruby:3.0
 #   sudo dnf install -y python3.11 python3.11-pip ruby rubygems rpm-build gcc
-#   # On el10, if python3.11 is unavailable, install python3.12+ and point
-#   # /usr/bin/python3 at it (python3 -m pip / venv must work).
+#   # On el10, if python3.11 is unavailable, use system python3 (3.12+) as-is
+#   # (do not alternatives-install python3 onto itself).
 #   sudo gem install fpm
 #
 # Usage:
